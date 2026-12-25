@@ -1,0 +1,81 @@
+diff --git a/Engine/Source/Engine/Renderer.cpp b/Engine/Source/Engine/Renderer.cpp
+index 1c721e6..83ec51a 100644
+--- a/Engine/Source/Engine/Renderer.cpp
++++ b/Engine/Source/Engine/Renderer.cpp
+@@ -431,8 +431,11 @@ void Renderer::LoadDefaultMeshes()
+ 
+     // Setup collision on several meshes
+     // Did you crash here? Make sure you package the project once from the editor to build .oct files for engine assets.
+-    mCubeMesh.Get<StaticMesh>()->SetCollisionShape(new btBoxShape(btVector3(1.0f, 1.0f, 1.0f)));
+-    mSphereMesh.Get<StaticMesh>()->SetCollisionShape(new btSphereShape(1.0f));
++    // A game that ships no 3D assets has neither mesh: skip them instead of writing through null.
++    if (mCubeMesh.Get<StaticMesh>() != nullptr)
++        mCubeMesh.Get<StaticMesh>()->SetCollisionShape(new btBoxShape(btVector3(1.0f, 1.0f, 1.0f)));
++    if (mSphereMesh.Get<StaticMesh>() != nullptr)
++        mSphereMesh.Get<StaticMesh>()->SetCollisionShape(new btSphereShape(1.0f));
+ }
+ 
+ void Renderer::LoadDefaultFonts()
+diff --git a/Engine/Source/Input/Dolphin/Input_Dolphin.cpp b/Engine/Source/Input/Dolphin/Input_Dolphin.cpp
+index 4b83c20..2a317d3 100644
+--- a/Engine/Source/Input/Dolphin/Input_Dolphin.cpp
++++ b/Engine/Source/Input/Dolphin/Input_Dolphin.cpp
+@@ -11,6 +11,8 @@
+ #include <wiiuse/wpad.h>
+ #endif
+ 
++bool gGameReadsGcPads = false;
++
+ void INP_Initialize()
+ {
+ #if PLATFORM_WII
+@@ -168,9 +170,18 @@ void INP_Update()
+ 
+ #endif
+ 
+-    PADStatus pads[4];
+-    //PAD_ScanPads();
+-    PAD_Read(pads);
++    // PAD_Read hands out each sample only once, so a game that reads the pads itself must be the
++    // only reader: it sets gGameReadsGcPads and the engine leaves the ports alone.
++    PADStatus pads[4] = {};
++    if (gGameReadsGcPads)
++    {
++        for (uint32_t i = 0; i < 4; ++i)
++            pads[i].err = PAD_ERR_NO_CONTROLLER;
++    }
++    else
++    {
++        PAD_Read(pads);
++    }
+ 
+     for (uint32_t i = 0; i < INPUT_MAX_GAMEPADS; ++i)
+     {
+diff --git a/Engine/Source/System/Dolphin/System_Dolphin.cpp b/Engine/Source/System/Dolphin/System_Dolphin.cpp
+index f3ccda4..4a84972 100644
+--- a/Engine/Source/System/Dolphin/System_Dolphin.cpp
++++ b/Engine/Source/System/Dolphin/System_Dolphin.cpp
+@@ -15,6 +15,9 @@
+ #include <stdio.h>
+ #include <malloc.h>
+ #include <fat.h>
++#if PLATFORM_WII
++#include <sdcard/wiisd_io.h>
++#endif
+ 
+ #define ENABLE_LIBOGC_CONSOLE 0
+ 
+@@ -23,7 +26,13 @@ static void InitFAT()
+ {
+     if (!sFatInit)
+     {
++#if PLATFORM_WII
++        // SD card only. fatInitDefault() also opens every non-HID device on the USB ports to look
++        // for a drive, and a wired Xbox 360 pad plugged in at start hangs the console there.
++        if (fatMountSimple("sd", &__io_wiisd) && chdir("sd:/") == 0)
++#else
+         if (fatInitDefault())
++#endif
+         {
+             LogDebug("FAT Initialized Successfully.\n");
+             sFatInit = true;

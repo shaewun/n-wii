@@ -1,1 +1,1 @@
-Put the original N v1.4 download here (zip, exe or swf). It is git-ignored: Metanet's game files are not redistributed.
+Put the original copy of N v2.0 here, as `Nv2.swf`. It is git-ignored: Metanet's game files are not redistributed.
