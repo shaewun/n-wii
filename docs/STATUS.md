@@ -11,7 +11,7 @@ Approach: decompile N v2.0 (Flash) and reimplement it in C++ on the [Octave engi
 | `tools/setup.sh` | yes | n/a | no: the steps were run by hand, not the script | no |
 | `tools/build_wii.sh` | yes | yes | Linux | no |
 | `tools/extract.py`, `build_art.py`, `build_sounds.py` (data from your SWF) | yes | n/a | Linux; level data byte-identical to FFDec's extraction; art not compared with FFDec renders | no |
-| Physics, ninja, all enemies and objects, level loading, co-op simulation | yes | Linux, Wii | Linux: bit-exact against the original, see below | no |
+| Physics, ninja, all enemies and objects, level loading | yes | Linux, Wii | Linux: bit-exact against the original, see below | no |
 | Ragdoll | yes | Linux, Wii | runs without error; not compared with the original (it uses Flash's own random numbers) | no |
 | Rendering (GX display lists) | yes | Wii | Dolphin: title, episodes, level, pause; 0 invalid memory reads | no |
 | Menus, episodes, timer, gold (own layout, not the original's) | yes | Wii | Linux `game_test`; Dolphin: into a level and pause. Not covered: winning an episode | no |
@@ -20,15 +20,14 @@ Approach: decompile N v2.0 (Flash) and reimplement it in C++ on the [Octave engi
 | Input: GameCube pad | yes | Wii | Dolphin, one virtual pad | no |
 | Input: Wii Remote, Nunchuk, Classic Controller | yes | Wii | Linux: button mapping only; never run with one | no |
 | Input: USB pads (DualShock 3/4, DualSense, Switch Pro, Xbox 360/One) | yes | Wii | Linux: DualShock 4 and Xbox 360 report reading only; driver never run with a pad. No switch to turn USB pads off yet | no |
-| Any controller takes over: from the frame after the current one goes quiet | yes | Wii | Linux `pads_test`; Dolphin with one pad only | no |
-| Two players: how to switch them on | menu item on the title | Wii | not tested in Dolphin. The original uses drop-in (player 2 presses jump); which to keep is the owner's call | no |
+| One player; any controller takes over, from the frame after the current one goes quiet (always on) | yes | Wii | Linux `pads_test`; Dolphin with one pad only | no |
 
 ## The accuracy test
 
 `tools/test.sh` also runs the menu and controller tests. Its main part runs 1,279 games (1.1 million ticks) and compares the complete state of the players and every object, each tick, with N v2.0's own code. The expected values in `tests/golden_60hz.txt` were made by translating Metanet's ActionScript to JavaScript mechanically and running it outside Flash; they are hashes and contain no game data.
 
 - 79 are the original's attract-mode recordings. All of them end in the player's death; that is how they were recorded.
-- 1,200 are scripted random input on all 600 built-in levels, one and two players, with an invincible player so that runs go on long enough to meet things.
+- 1,200 are scripted random input on all 600 built-in levels, one and two players (the game itself has one; the simulation's second ninja is unused), with an invincible player so that runs go on long enough to meet things.
 - Last result (2026-12-25, Linux): 0 mismatches. Deliberately altering the running acceleration by one part in a million, or the door delay by one tick, is caught. Altering the wall tie-break (0.1 to 0.09) is not, so that value rests on reading the code.
 - Not covered: the ragdoll after death. This comparison has only run on Linux, not on a Wii or an emulator.
 

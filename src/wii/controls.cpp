@@ -48,8 +48,8 @@ bool ReadRemote(int i, Pad& out) {
 
 void Controls::Start() { UsbPads::Start(); }
 
-const Pad* Controls::Read(int players) {
-    sMixer.Begin(players);
+const Pad& Controls::Read() {
+    sMixer.Begin();
     PADStatus cube[4];
     PAD_Read(cube);
     static Pad last[4];
@@ -82,5 +82,5 @@ const Pad* Controls::Read(int players) {
     // PAD_Read never looks again at a port that was empty at start.
     if (empty && probe++ % 30 == 0) PAD_Reset(empty);
     sMixer.End();
-    return sMixer.pads();
+    return sMixer.pad();
 }

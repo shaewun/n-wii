@@ -84,8 +84,7 @@ bool Any(const Pad& p) {
 }
 }
 
-void PadMixer::Begin(int players) {
-    mPlayers = players;
+void PadMixer::Begin() {
     for (int d = 0; d < kDevices; d++) mThere[d] = false;
 }
 
@@ -95,21 +94,13 @@ void PadMixer::Add(int d, bool connected, const Pad& in) {
 }
 
 void PadMixer::End() {
-    for (int p = 0; p < 2; p++) {
-        if (mOwner[p] >= 0 && (p >= mPlayers || !mThere[mOwner[p]])) mOwner[p] = -1;
-        if (mOwner[p] >= 0) mIdle[p] = Any(mIn[mOwner[p]]) ? 0 : mIdle[p] < 1000000 ? mIdle[p] + 1 : mIdle[p];
-    }
-    for (int d = 0; d < kDevices; d++) {
-        if (!Any(mIn[d]) || playerOf(d) >= 0) continue;
-        int take = -1;                          // an empty place first, else the one quiet longest
-        for (int p = 0; p < mPlayers; p++) {
-            if (mOwner[p] < 0) { take = p; break; }
-            if (mIdle[p] > 1 && (take < 0 || mIdle[p] > mIdle[take])) take = p;
-        }
-        if (take >= 0) { mOwner[take] = d; mIdle[take] = 0; }
-    }
-    for (int p = 0; p < 2; p++) mOut[p] = mOwner[p] >= 0 ? mIn[mOwner[p]] : Pad();
-    for (int d = 0; d < kDevices; d++) mOut[0].home |= mIn[d].home;
+    if (mOwner >= 0 && !mThere[mOwner]) mOwner = -1;
+    if (mOwner >= 0) mQuiet = Any(mIn[mOwner]) ? 0 : mQuiet < 2 ? mQuiet + 1 : mQuiet;
+    if (mOwner < 0 || mQuiet > 1)
+        for (int d = 0; d < kDevices; d++)
+            if (d != mOwner && Any(mIn[d])) { mOwner = d; mQuiet = 0; break; }
+    mOut = mOwner >= 0 ? mIn[mOwner] : Pad();
+    for (int d = 0; d < kDevices; d++) mOut.home |= mIn[d].home;
 }
 
 }  // namespace n

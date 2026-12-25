@@ -104,9 +104,9 @@ public:
         // missing ten back by running two ticks on every fifth frame.
         const bool pal50 = (GetEngineState()->mSystem.mGxRmode.viTVMode >> 2) == VI_PAL;
         mOwed += pal50 ? 6 : 5;
-        const n::Pad* pads = Controls::Read(sGame->save.coop ? 2 : 1);
+        const n::Pad& pad = Controls::Read();
         for (; mOwed >= 5; mOwed -= 5) {
-            sGame->Tick(pads);
+            sGame->Tick(pad);
             Sound::Update(*sGame);
         }
         if (sGame->saveDirty) {

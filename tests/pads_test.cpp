@@ -41,48 +41,34 @@ int main() {
     left.left = true;
     home.home = true;
     // Devices 0 (remote), 4 (GameCube) and 8 (USB); nullptr means unplugged.
-    auto Frame = [&](int players, const Pad* a, const Pad* b, const Pad* c) {
-        m.Begin(players);
+    auto Frame = [&](const Pad* a, const Pad* b, const Pad* c) {
+        m.Begin();
         m.Add(0, a, a ? *a : none);
         m.Add(4, b, b ? *b : none);
         m.Add(8, c, c ? *c : none);
         m.End();
     };
-
-    Frame(1, &none, &none, &none);
-    CHECK(m.playerOf(0) == -1);                               // plugged in is not playing
-    Frame(1, &none, &left, &none);
-    CHECK(m.playerOf(4) == 0 && m.pads()[0].left);
-    Frame(1, &jump, &left, &none);                            // ignored while 4 is pressing
-    CHECK(m.pads()[0].left && !m.pads()[0].jump && m.playerOf(0) == -1);
-    Frame(1, &jump, &none, &none);                            // the frame 4 lets go: not yet
-    CHECK(m.playerOf(4) == 0 && !m.pads()[0].jump);
-    Frame(1, &jump, &left, &none);                            // 4 is back after one frame: still 4's
-    CHECK(m.playerOf(4) == 0 && m.pads()[0].left && !m.pads()[0].jump);
-    Frame(1, &jump, &none, &none);
-    Frame(1, &jump, &none, &none);                            // the next frame: 0's
-    CHECK(m.playerOf(0) == 0 && m.pads()[0].jump);
-    Frame(1, &none, &left, &none);                            // and the same way back
-    CHECK(m.playerOf(0) == 0);
-    Frame(1, &none, &left, &none);
-    CHECK(m.playerOf(4) == 0 && m.pads()[0].left);
-    Frame(1, &jump, nullptr, &none);                          // unplugged
-    CHECK(m.playerOf(0) == 0 && m.pads()[0].jump);
-    Frame(1, &home, &left, &none);                            // HOME from anyone
-    CHECK(m.playerOf(0) == 0 && m.pads()[0].home);
-
-    Frame(2, &none, &left, &jump);                            // co-op: two places
-    Frame(2, &none, &left, &jump);                            // (the old one had one quiet frame)
-    CHECK(m.playerOf(4) >= 0 && m.playerOf(8) >= 0 && m.playerOf(4) != m.playerOf(8));
-    const int four = m.playerOf(4), eight = m.playerOf(8);
-    Frame(2, &jump, &left, &jump);                            // both busy: a third waits
-    CHECK(m.playerOf(0) == -1);
-    Frame(2, &jump, &left, &none);
-    CHECK(m.playerOf(0) == -1);                               // one quiet frame first
-    Frame(2, &jump, &left, &none);                            // takes the quiet one's place
-    CHECK(m.playerOf(0) == eight && m.playerOf(4) == four);
-    Frame(1, &jump, &left, &none);                            // back to one player
-    CHECK(!m.pads()[1].jump && !m.pads()[1].left);
+    Frame(&none, &none, &none);
+    CHECK(m.playing() == -1);                                 // plugged in is not playing
+    Frame(&none, &left, &none);
+    CHECK(m.playing() == 4 && m.pad().left);
+    Frame(&jump, &left, &none);                               // ignored while 4 is pressing
+    CHECK(m.playing() == 4 && m.pad().left && !m.pad().jump);
+    Frame(&jump, &none, &none);                               // the frame 4 lets go: not yet
+    CHECK(m.playing() == 4 && !m.pad().jump);
+    Frame(&jump, &left, &none);                               // 4 is back after one frame: still 4's
+    CHECK(m.playing() == 4 && m.pad().left && !m.pad().jump);
+    Frame(&jump, &none, &none);
+    Frame(&jump, &none, &none);                               // the next frame: 0's
+    CHECK(m.playing() == 0 && m.pad().jump);
+    Frame(&none, &left, &none);                               // and the same way back
+    CHECK(m.playing() == 0);
+    Frame(&none, &left, &none);
+    CHECK(m.playing() == 4 && m.pad().left);
+    Frame(&none, nullptr, &jump);                             // unplugged: replaced at once
+    CHECK(m.playing() == 8 && m.pad().jump);
+    Frame(&home, &left, &jump);                               // HOME from anyone
+    CHECK(m.playing() == 8 && m.pad().home && m.pad().jump && !m.pad().left);
     printf("pads_test: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

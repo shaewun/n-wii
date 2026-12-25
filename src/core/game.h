@@ -19,7 +19,6 @@ struct SaveData {
     uint8_t beaten[kEpisodes / 8] = {};
     int16_t episode = -1, level = 0;     // episode in progress, -1 if none
     int32_t ticks = 0;                   // time left when that level began
-    bool coop = false;
     void Write(uint8_t out[kBytes]) const;
     bool Read(const uint8_t* in, size_t size);
     bool Beaten(int e) const { return beaten[e / 8] >> (e % 8) & 1; }
@@ -31,7 +30,7 @@ public:
     explicit Game(const Art& art) : mArt(art), mView(art) {}
     // The three buffers must outlive the game.
     bool Load(const uint8_t* levels, size_t levelsSize, const uint8_t* replays, size_t replaysSize);
-    void Tick(const Pad pads[2]);
+    void Tick(const Pad& pad);
     // The level itself is drawn from view(); this goes on top.
     void DrawInterface(Canvas&) const;
     bool showLevel() const { return mMode != Mode::Episodes; }
@@ -54,7 +53,7 @@ public:
 private:
     static constexpr int kStartTicks = 90 * 60, kTicksPerGold = 2 * 60, kPostDelay = 30, kGoldDelay = 8;
     struct Span { const uint8_t* data; size_t size; };
-    bool Begin(int level, int players);
+    bool Begin(int level);
     void StartEpisode(int episode, int level, int ticks);
     void NextDemo();
     void Step(const Buttons* in);
@@ -74,7 +73,7 @@ private:
     int mCursor = 0, mTitleItem = 0;
     int mEpisode = 0, mLevel = 0, mStart = kStartTicks, mTicks = kStartTicks, mGold = 0, mGoldWait = 0, mCooldown = 0;
     uint32_t mWalls = 0, mClock = 0;
-    Pad mPrev[2];
+    Pad mPrev;
 };
 
 }  // namespace n

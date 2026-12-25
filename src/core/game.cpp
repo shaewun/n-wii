@@ -15,7 +15,6 @@ void SaveData::Write(uint8_t o[kBytes]) const {
     memcpy(o + 4, beaten, sizeof beaten);
     o[19] = uint8_t(episode < 0 ? 255 : episode);
     o[20] = uint8_t(level);
-    o[21] = coop;
     for (int i = 0; i < 4; i++) o[22 + i] = uint8_t(uint32_t(ticks) >> (24 - 8 * i));
     uint8_t sum = 0;
     for (int i = 0; i < kBytes - 1; i++) sum = uint8_t(sum * 31 + o[i]);
@@ -30,7 +29,6 @@ bool SaveData::Read(const uint8_t* in, size_t size) {
     memcpy(beaten, in + 4, sizeof beaten);
     episode = in[19] < kEpisodes ? in[19] : int16_t(-1);
     level = in[20] < 5 ? in[20] : int16_t(0);
-    coop = in[21] != 0;
     ticks = int32_t(U32(in + 22));
     if (ticks <= 0) episode = -1;
     return true;
@@ -56,9 +54,9 @@ bool Game::Load(const uint8_t* lv, size_t ln, const uint8_t* rp, size_t rn) {
     return true;
 }
 
-bool Game::Begin(int level, int players) {
+bool Game::Begin(int level) {
     const Span& s = mLevels[size_t(level)];
-    if (!mSim.Load(s.data, s.size, players)) return false;
+    if (!mSim.Load(s.data, s.size)) return false;
     mView.Start(mSim);
     mWalls++;
     mGold = 0;
@@ -69,14 +67,14 @@ void Game::NextDemo() {
     mDemo = (mDemo + 17) % mDemos.size();        // 79 is prime: visits all
     mDemoTick = 0;
     mCooldown = kPostDelay * 3;
-    Begin(mDemos[mDemo].level, 1);
+    Begin(mDemos[mDemo].level);
 }
 
 void Game::StartEpisode(int e, int level, int ticks) {
     mEpisode = e;
     mLevel = level;
     mStart = mTicks = ticks;
-    Begin(e * 5 + level, save.coop ? 2 : 1);
+    Begin(e * 5 + level);
     mMode = Mode::Ready;
     SaveProgress();
 }
@@ -98,7 +96,7 @@ void Game::Won() {
     mGold = 0;
     mStart = mTicks;
     if (++mLevel < 5) {
-        Begin(mEpisode * 5 + mLevel, save.coop ? 2 : 1);
+        Begin(mEpisode * 5 + mLevel);
         mMode = Mode::Ready;
         SaveProgress();
         return;
@@ -117,42 +115,31 @@ void Game::Step(const Buttons* in) {
             mTicks = 0;
             mSim.TimeUp();
         } else {
-            for (int i = 0; i < mSim.playerCount(); i++) mGold += mSim.goldThisTick(i);
+            mGold += mSim.goldThisTick(0);
         }
     }
     mView.EndTick();
 }
 
-void Game::Tick(const Pad pads[2]) {
+void Game::Tick(const Pad& p) {
     mClock++;
-    Pad hit;                                     // newly pressed, by anyone
-    bool suicide[2];
-    for (int i = 0; i < 2; i++) {
-        const Pad &p = pads[i], &q = mPrev[i];
-        hit.left |= p.left && !q.left;
-        hit.right |= p.right && !q.right;
-        hit.up |= p.up && !q.up;
-        hit.down |= p.down && !q.down;
-        hit.jump |= p.jump && !q.jump;
-        hit.back |= p.back && !q.back;
-        hit.pause |= p.pause && !q.pause;
-        hit.home |= p.home && !q.home;
-        hit.suicide |= p.suicide && !q.suicide;
-        suicide[i] = p.suicide && !q.suicide;
-        mPrev[i] = p;
-    }
+    Pad hit;                                     // newly pressed
+    const Pad& q = mPrev;
+    hit.left = p.left && !q.left;
+    hit.right = p.right && !q.right;
+    hit.up = p.up && !q.up;
+    hit.down = p.down && !q.down;
+    hit.jump = p.jump && !q.jump;
+    hit.back = p.back && !q.back;
+    hit.pause = p.pause && !q.pause;
+    hit.home = p.home && !q.home;
+    hit.suicide = p.suicide && !q.suicide;
+    mPrev = p;
     if (hit.home) {
         if (mMode == Mode::Title) quit = true; else hit.pause = true;
     }
     if (hit.suicide && mMode == Mode::Title) showTiming = !showTiming;
-    Buttons in[2];
-    for (int i = 0; i < 2; i++) in[i] = {pads[i].jump, pads[i].left, pads[i].right};
-    if (!save.coop) {                            // one player: any controller works
-        in[0].jump |= in[1].jump;
-        in[0].left |= in[1].left;
-        in[0].right |= in[1].right;
-        suicide[0] |= suicide[1];
-    }
+    const Buttons in{p.jump, p.left, p.right};
 
     switch (mMode) {
     case Mode::Title: {
@@ -162,14 +149,13 @@ void Game::Tick(const Pad pads[2]) {
         const Buttons demo{(b & 1) != 0, (b & 2) != 0, (b & 4) != 0};
         Step(&demo);
         if ((mSim.done() || mDemoTick > d.input.size) && --mCooldown <= 0) NextDemo();
-        const int items = save.episode >= 0 ? 3 : 2;
+        const int items = save.episode >= 0 ? 2 : 1;
         if (hit.up) mTitleItem = (mTitleItem + items - 1) % items;
         if (hit.down) mTitleItem = (mTitleItem + 1) % items;
         if (hit.jump || hit.pause) {
-            const int item = mTitleItem + (items == 2);      // 0 continue, 1 episodes, 2 players
+            const int item = mTitleItem + (items == 1);      // 0 continue, 1 episodes
             if (item == 0) StartEpisode(save.episode, save.level, save.ticks);
-            else if (item == 1) { mMode = Mode::Episodes; mCursor = save.episode >= 0 ? save.episode : mCursor; }
-            else { save.coop = !save.coop; saveDirty = true; }
+            else { mMode = Mode::Episodes; mCursor = save.episode >= 0 ? save.episode : mCursor; }
         }
         break;
     }
@@ -188,10 +174,9 @@ void Game::Tick(const Pad pads[2]) {
         else if (hit.back || hit.pause) ToEpisodes();
         break;
     case Mode::Playing:
-        for (int i = 0; i < mSim.playerCount(); i++)
-            if (suicide[i] && !mSim.player(i).dead()) mSim.Suicide(i);
+        if (hit.suicide && !mSim.player(0).dead()) mSim.Suicide(0);
         if (hit.back || hit.pause) { mMode = Mode::Paused; break; }
-        Step(in);
+        Step(&in);
         if (mSim.done()) {
             mMode = Mode::After;
             mCooldown = kPostDelay;
@@ -199,12 +184,12 @@ void Game::Tick(const Pad pads[2]) {
         }
         break;
     case Mode::After:
-        Step(in);
+        Step(&in);
         if (mCooldown > 0 && --mCooldown > 0) break;
         if (hit.jump) {
             if (mSim.won()) Won();
             else if (mTicks <= 0) { mMode = Mode::TimeUp; save.episode = -1; saveDirty = true; }
-            else { Begin(mEpisode * 5 + mLevel, save.coop ? 2 : 1); mMode = Mode::Ready; }
+            else { Begin(mEpisode * 5 + mLevel); mMode = Mode::Ready; }
             break;
         }
         if (hit.back || hit.pause) {
@@ -244,11 +229,10 @@ void Game::DrawInterface(Canvas& ui) const {
         Box(170, 240);
         Centre(ui, "N", 250, 96, kLight);
         Centre(ui, "a wii port of metanet's n v2.0", 280, 16, kSoft);
-        const char* items[3];
+        const char* items[2];
         int count = 0;
         if (save.episode >= 0) items[count++] = "continue";
         items[count++] = "episodes";
-        items[count++] = save.coop ? "players: 2" : "players: 1";
         for (int i = 0; i < count; i++) Centre(ui, items[i], 325 + float(i) * 32, 24, i == mTitleItem ? kHi : kLight);
         return;
     }

@@ -31,8 +31,8 @@ int main(int argc, char** argv) {
         r.Draw(u, 1);
         r.Save((std::string(argv[2]) + "/" + name + ".ppm").c_str());
     };
-    const Pad none[2] = {};
-    auto Press = [&](void (*set)(Pad&), int who = 0) { Pad p[2]; set(p[who]); g.Tick(p); g.Tick(none); };
+    const Pad none;
+    auto Press = [&](void (*set)(Pad&)) { Pad p; set(p); g.Tick(p); g.Tick(none); };
     auto Jump = [](Pad& p) { p.jump = true; };
     auto Back = [](Pad& p) { p.back = true; };
     auto Down = [](Pad& p) { p.down = true; };
@@ -50,7 +50,7 @@ int main(int argc, char** argv) {
     Press([](Pad& p) { p.up = true; });
     Press(Right);
     Shot("episodes");
-    Press(Jump, 1);                                      // any controller
+    Press(Jump);
     CHECK(g.mode() == M::Ready && g.episode() == 10 && g.ticksLeft() == 5400);
     CHECK(g.saveDirty && g.save.episode == 10);
     Shot("ready");
@@ -85,10 +85,10 @@ int main(int argc, char** argv) {
     CHECK(g.mode() == M::Episodes);
 
     SaveData a, b;
-    a.beaten[3] = 0x81; a.episode = 0; a.level = 4; a.ticks = 123456; a.coop = true;
+    a.beaten[3] = 0x81; a.episode = 0; a.level = 4; a.ticks = 123456;
     uint8_t raw[SaveData::kBytes];
     a.Write(raw);
-    CHECK(b.Read(raw, sizeof raw) && b.beaten[3] == 0x81 && b.episode == 0 && b.level == 4 && b.ticks == 123456 && b.coop);
+    CHECK(b.Read(raw, sizeof raw) && b.beaten[3] == 0x81 && b.episode == 0 && b.level == 4 && b.ticks == 123456);
     CHECK(b.Beaten(24) && b.Unlocked(25) && b.Unlocked(30) && !b.Unlocked(26));
     raw[7] ^= 1;
     SaveData c;
