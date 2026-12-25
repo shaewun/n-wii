@@ -1,0 +1,4 @@
+.deps/
+original/*
+!original/README.md
+build/
